@@ -1,0 +1,5 @@
+invoice_number,vendor_id,po_number,invoice_date,net_amount,status
+MFG-2201,V003,PO-5003,2026-10-31,4500.0,paid
+MFG-2238,V003,PO-5003,2026-11-30,4000.0,paid
+INV-1042,V004,PO-5004,2026-12-01,1250.0,paid
+BL-8790,V001,PO-4920,2026-10-15,960.0,paid
