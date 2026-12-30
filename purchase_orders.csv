@@ -1,0 +1,8 @@
+po_number,vendor_id,description,net_amount,po_date,status
+PO-5001,V001,Office chairs and monitor arms,4800.0,2026-11-20,open
+PO-5002,V002,"Regional freight, December",3000.0,2026-11-25,open
+PO-5003,V003,"Warehouse maintenance, Q4",10000.0,2026-09-28,open
+PO-5004,V004,Product brochures,1250.0,2026-11-10,open
+PO-5005,V005,Year-end staff lunch,1860.0,2026-12-01,open
+PO-5006,V005,"Board meeting catering, Q1",2400.0,2026-12-08,open
+PO-5007,V006,"Network support, December",6200.0,2026-11-30,open
