@@ -1,0 +1,7 @@
+google-genai>=2.33
+pydantic>=2.10
+pandas>=2.2
+streamlit>=1.60
+reportlab
+pymupdf
+pillow
