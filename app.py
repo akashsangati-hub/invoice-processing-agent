@@ -6,6 +6,7 @@ import pymupdf
 import streamlit as st
 
 import agent
+import auth
 import db
 import inbox
 import rules
@@ -16,7 +17,7 @@ st.set_page_config(page_title="AP invoice agent", page_icon=":material/receipt_l
 
 # On Streamlit Cloud the keys live in "Secrets". On your computer they are environment variables.
 try:
-    for name in ("GEMINI_API_KEY", "GMAIL_ADDRESS", "GMAIL_APP_PASSWORD"):
+    for name in ("GEMINI_API_KEY", "GMAIL_ADDRESS", "GMAIL_APP_PASSWORD", "APP_PASSWORD"):
         if name in st.secrets:
             os.environ[name] = st.secrets[name]
 except FileNotFoundError:
@@ -83,24 +84,39 @@ def show_run(run_id):
 
 
 def review_buttons(run):
+    if not auth.allowed("approve or reject this invoice"):
+        return
     run_id = run["id"]
-    if run["vendor_id"] and not run["po_number"]:
+    before = (run["reviewer_note"] or "") + " "         # keep earlier notes, such as who confirmed the PO
+
+    # An invoice can only be approved against a real PO, so the money is always counted somewhere.
+    has_po = any(c["name"] == "PO match" and c["status"] == "pass" for c in run["checks"])
+    if not has_po:
         pos = db.load_pos()
         mine = pos[(pos["vendor_id"] == run["vendor_id"]) & (pos["status"] == "open")]
         if len(mine):
             options = mine["po_number"].tolist()
             text = {r.po_number: f"{r.po_number}: {r.description} ({rules.money(r.net_amount)})" for r in mine.itertuples()}
-            first = options.index(run["suggested_po"]) if run["suggested_po"] in options else 0
-            choice = st.selectbox("Which PO is this for?", options, index=first, format_func=text.get, key=f"po{run_id}")
-            if st.button("Confirm PO and check again", type="primary", key=f"confirm{run_id}"):
-                agent.confirm_po(run_id, choice)
+            first = options.index(run["suggested_po"]) if run["suggested_po"] in options else None
+            choice = st.selectbox("Which PO is this for?", options, index=first, format_func=text.get,
+                                  placeholder="Choose a PO", key=f"po{run_id}")
+            if st.button("Confirm PO and check again", type="primary", disabled=choice is None, key=f"confirm{run_id}"):
+                agent.confirm_po(run_id, choice, auth.user())
                 st.rerun()
+            st.caption("Approve is locked until a PO is confirmed.")
+        else:
+            st.caption("Approve is locked because there is no open PO for this vendor. Raise a PO first, or reject the invoice.")
+
     note = st.text_input("Reason for your decision", key=f"note{run_id}", placeholder="For the record")
     yes, no, _ = st.columns([1, 1, 3])
-    for col, label, decision, todo in ((yes, "Approve", "approve", "Schedule for payment."), (no, "Reject", "reject", "Do not pay.")):
-        if col.button(label, key=f"{decision}{run_id}", width="stretch"):
-            db.update(run_id, decision=decision, next_step=todo, reviewer_note=f"{label} by a reviewer. {note}".strip())
-            st.rerun()
+    if yes.button("Approve", disabled=not has_po, key=f"approve{run_id}", width="stretch"):
+        db.update(run_id, decision="approve", next_step="Schedule for payment.",
+                  reviewer_note=f"{before}Approved by {auth.user()}. {note}".strip())
+        st.rerun()
+    if no.button("Reject", key=f"reject{run_id}", width="stretch"):
+        db.update(run_id, decision="reject", next_step="Do not pay.",
+                  reviewer_note=f"{before}Rejected by {auth.user()}. {note}".strip())
+        st.rerun()
 
 
 # ---------------------------------------------------------------- page 1: inbox and live run
@@ -210,7 +226,7 @@ def inbox_page():
             st.info("The agent is working. You can switch pages, and it will keep going.")
         elif source == "Sample emails":
             st.success("Every sample email has been processed.")
-            if st.button("Reset demo data", width="stretch"):
+            if auth.allowed("reset the demo data") and st.button("Reset demo data", width="stretch"):
                 db.reset()
                 worker.clear()
                 st.rerun()
@@ -225,6 +241,8 @@ def inbox_page():
 
 
 def gmail_panel():
+    if not auth.allowed("open the live Gmail inbox"):       # other people's emails shouldn't be public
+        return []
     if not (os.getenv("GMAIL_ADDRESS") and os.getenv("GMAIL_APP_PASSWORD")):
         st.info("Gmail isn't connected yet. Set GMAIL_ADDRESS and GMAIL_APP_PASSWORD to use it.")
         return []
@@ -331,16 +349,23 @@ def data_page():
     st.dataframe(ledger, hide_index=True, column_config=dollars)
     st.subheader("Vendors")
     st.dataframe(db.load_vendors(), hide_index=True)
-    if st.button("Reset demo data", disabled=worker.busy(),
-                 help="Clears all runs. The sample emails go back to the inbox."):
+    if auth.allowed("reset the demo data") and st.button("Reset demo data", disabled=worker.busy(),
+                                                         help="Clears all runs. The sample emails go back to the inbox."):
         db.reset()
         worker.clear()
         st.rerun()
 
 
-st.navigation([
+pages = st.navigation([
     st.Page(inbox_page, title="Inbox", icon=":material/inbox:", default=True),
     st.Page(review_page, title="Needs review", icon=":material/person_search:"),
     st.Page(dashboard_page, title="All runs", icon=":material/dashboard:"),
     st.Page(data_page, title="Rules and data", icon=":material/tune:"),
-], position="top").run()
+    st.Page(auth.page, title=auth.user() or "Sign in", icon=":material/account_circle:", url_path="account"),
+], position="top" if auth.user() else "hidden")
+
+# Until someone signs in, every page shows the sign-in form instead.
+if auth.user():
+    pages.run()
+else:
+    auth.page()

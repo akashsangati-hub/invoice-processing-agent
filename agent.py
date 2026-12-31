@@ -38,7 +38,8 @@ def judge(inv: Invoice, ignore_run=None):
     yield "result", {
         "vendor_id": None if case.vendor is None else case.vendor["vendor_id"],
         "vendor": inv.vendor_name, "invoice_number": inv.invoice_number, "invoice_date": inv.invoice_date,
-        "po_number": inv.po_number, "net": inv.net, "invoice": inv.model_dump_json(),
+        # Save the PO as our system writes it, so "5001" still counts towards PO-5001
+        "po_number": inv.po_number if case.po is None else case.po["po_number"], "net": inv.net, "invoice": inv.model_dump_json(),
         "agent_decision": decision, "decision": decision, "reason": reason,
         "next_step": rules.next_step(case, checks, decision), "reply": rules.draft_reply(case, checks),
         "suggested_po": case.suggested_po, "checks": [vars(c) for c in checks],
@@ -109,12 +110,12 @@ def process(mail):
                     [out["reason"], f"**Next step:** {out['next_step']}"], run_id)
 
 
-def confirm_po(run_id, po_number):
+def confirm_po(run_id, po_number, reviewer):
     """A person picked the PO, so run all the rules again with it filled in."""
     run = db.get(run_id)
     inv = Invoice.model_validate_json(run["invoice"])
     inv.po_number = po_number
     *_, (_, result) = judge(inv, ignore_run=run_id)
     result.pop("agent_decision")                     # keep the agent's original answer on record
-    db.update(run_id, **result, reviewer_note=f"{po_number} confirmed by a reviewer")
+    db.update(run_id, **result, reviewer_note=f"{po_number} confirmed by {reviewer}.")
     return result["decision"]

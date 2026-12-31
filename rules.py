@@ -104,6 +104,11 @@ def number_key(number):
     return digits or text
 
 
+def full_number(number):
+    """'inv 1042' and 'INV-1042' are the same. 'JAN-2026' and 'FEB-2026' are not."""
+    return re.sub(r"[^A-Z0-9]", "", str(number or "").upper())
+
+
 def check_duplicate(case):
     inv = case.inv
     if case.vendor is None:
@@ -113,14 +118,23 @@ def check_duplicate(case):
     same_date = past["invoice_date"] == inv.invoice_date
     if inv.invoice_number:
         same_number = past["invoice_number"].map(number_key) == number_key(inv.invoice_number)
+        identical = past["invoice_number"].map(full_number) == full_number(inv.invoice_number)
     else:
-        same_number = pd.Series(False, index=past.index)
+        same_number = identical = pd.Series(False, index=past.index)
 
-    hit = past[same_number & same_amount]
+    # Certain repeat: same amount and digits, plus the same date or an identical number.
+    hit = past[same_number & same_amount & (same_date | identical)]
     if len(hit):
         old = hit.iloc[0]
         return [Check("Duplicate", "fail", f"Already received as {old['invoice_number']} ({old['status']}): "
                       f"same vendor, same number once prefixes are ignored, same amount of {money(old['net_amount'])}.")]
+    # Only the digits match. 'JAN-2026' and 'FEB-2026' could be a monthly bill, so a person decides.
+    hit = past[same_number & same_amount]
+    if len(hit):
+        old = hit.iloc[0]
+        return [Check("Duplicate", "warn", f"Similar to {old['invoice_number']} ({old['status']}): same digits and amount, "
+                      f"but dated {inv.invoice_date or 'unknown'} instead of {old['invoice_date']}. "
+                      "It could be a regular bill or a repeat.")]
     hit = past[same_number]
     if len(hit):
         return [Check("Duplicate", "warn", f"Invoice number matches {hit.iloc[0]['invoice_number']}, "
