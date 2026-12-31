@@ -48,8 +48,11 @@ def show_run(run_id):
     badge(run["decision"])
     st.subheader(safe(run["vendor"] or run["subject"]))
     st.write(safe(run["reason"]))
-    if run["agent_decision"] != run["decision"] or run["reviewer_note"]:
-        st.caption(f"Agent said: {LOOK[run['agent_decision']][0].lower()}. {safe(run['reviewer_note'] or '')}")
+    if run["reviewer"]:
+        st.markdown(f":material/person: **{LOOK[run['decision']][0]} by {safe(run['reviewer'])}.** "
+                    f"The agent's own answer was: {LOOK[run['agent_decision']][0].lower()}.")
+    if run["reviewer_note"]:
+        st.caption(f"History: {safe(run['reviewer_note'])}")
     st.info(f"**Next step:** {safe(run['next_step'])}", icon=":material/arrow_forward:")
 
     if run["decision"] == "review":
@@ -110,11 +113,11 @@ def review_buttons(run):
     note = st.text_input("Reason for your decision", key=f"note{run_id}", placeholder="For the record")
     yes, no, _ = st.columns([1, 1, 3])
     if yes.button("Approve", disabled=not has_po, key=f"approve{run_id}", width="stretch"):
-        db.update(run_id, decision="approve", next_step="Schedule for payment.",
+        db.update(run_id, decision="approve", reviewer=auth.user(), next_step="Schedule for payment.",
                   reviewer_note=f"{before}Approved by {auth.user()}. {note}".strip())
         st.rerun()
     if no.button("Reject", key=f"reject{run_id}", width="stretch"):
-        db.update(run_id, decision="reject", next_step="Do not pay.",
+        db.update(run_id, decision="reject", reviewer=auth.user(), next_step="Do not pay.",
                   reviewer_note=f"{before}Rejected by {auth.user()}. {note}".strip())
         st.rerun()
 
@@ -296,7 +299,8 @@ def dashboard_page():
     pick = st.pills("Status", list(names), format_func=names.get, selection_mode="multi", label_visibility="collapsed")
     view = df[df["decision"].isin(pick)] if pick else df
     table = pd.DataFrame({
-        "Status": view["decision"].map(names), "From": view["vendor"].fillna(view["sender"].str.split("<").str[0].str.strip()),
+        "Status": view["decision"].map(names),
+        "Decided by": view["reviewer"].fillna(view["decision"].map({"review": "Waiting"})).fillna("Agent"), "From": view["vendor"].fillna(view["sender"].str.split("<").str[0].str.strip()),
         "Subject": view["subject"], "Invoice": view["invoice_number"].fillna(""), "PO": view["po_number"].fillna(""),
         "Before tax": view["net"], "Why": view["reason"], "Seconds": view["seconds"],
         "Time (UTC)": pd.to_datetime(view["created"]).dt.strftime("%d %b %H:%M")})

@@ -15,7 +15,10 @@ def connect():
         id INTEGER PRIMARY KEY, created TEXT, email_id TEXT, sender TEXT, subject TEXT, category TEXT,
         file TEXT, vendor_id TEXT, vendor TEXT, invoice_number TEXT, invoice_date TEXT, po_number TEXT, net REAL,
         agent_decision TEXT, decision TEXT, reason TEXT, next_step TEXT, reply TEXT, suggested_po TEXT,
-        invoice TEXT, checks TEXT, seconds REAL, reviewer_note TEXT, pdf BLOB)""")
+        invoice TEXT, checks TEXT, seconds REAL, reviewer_note TEXT, pdf BLOB, reviewer TEXT)""")
+    # A database made by an earlier version won't have the newest column, so add it
+    if "reviewer" not in [c["name"] for c in con.execute("PRAGMA table_info(runs)")]:
+        con.execute("ALTER TABLE runs ADD COLUMN reviewer TEXT")
     return con
 
 

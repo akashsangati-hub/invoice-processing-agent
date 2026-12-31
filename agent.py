@@ -117,5 +117,7 @@ def confirm_po(run_id, po_number, reviewer):
     inv.po_number = po_number
     *_, (_, result) = judge(inv, ignore_run=run_id)
     result.pop("agent_decision")                     # keep the agent's original answer on record
+    if result["decision"] != "review":               # confirming the PO settled it, so this person decided
+        result["reviewer"] = reviewer
     db.update(run_id, **result, reviewer_note=f"{po_number} confirmed by {reviewer}.")
     return result["decision"]
