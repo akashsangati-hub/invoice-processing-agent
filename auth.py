@@ -34,7 +34,7 @@ def page():
             st.rerun()
         return
 
-    st.title("AP invoice agent")
+    st.title("CRC Services invoice agent")
     st.write("It reads incoming invoices, checks them against purchase orders, and approves, rejects or asks a person. Sign in to start.")
     correct = os.getenv("APP_PASSWORD", "")
     if not correct:

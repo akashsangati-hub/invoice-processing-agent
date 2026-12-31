@@ -13,7 +13,7 @@ import rules
 import worker
 from extract import Invoice
 
-st.set_page_config(page_title="AP invoice agent", page_icon=":material/receipt_long:", layout="wide")
+st.set_page_config(page_title="CRC Services invoice agent", page_icon=":material/receipt_long:", layout="wide")
 
 # On Streamlit Cloud the keys live in "Secrets". On your computer they are environment variables.
 try:
@@ -194,7 +194,7 @@ def progress_note(refresh=False):
 
 def inbox_page():
     st.title("Inbox")
-    st.caption("The agent sorts each email, reads any invoice, checks it against the PO and decides what to do.")
+    st.caption("CRC Services accounts payable. The agent sorts each email, reads any invoice, checks it against the PO and decides what to do.")
     left, right = st.columns([2, 3], gap="large")
     todo = []
     with left:
@@ -292,20 +292,23 @@ def dashboard_page():
     a.metric("Emails sorted", df["email_id"].nunique(), border=True)
     b.metric("Approved without a person", f"{auto:.0%}", border=True, help="Share of invoices the agent approved by itself")
     c.metric("Waiting for review", int((bills["decision"] == "review").sum()), border=True)
-    d.metric("Rejected value", rules.money(bills.loc[bills["decision"] == "reject", "net"].sum()), border=True,
+    d.metric("Payments stopped", rules.money(bills.loc[bills["decision"] == "reject", "net"].sum()), border=True,
              help="Before tax. Money that would have gone out if these had been paid")
 
     names = {k: v[0] for k, v in LOOK.items()}
     pick = st.pills("Status", list(names), format_func=names.get, selection_mode="multi", label_visibility="collapsed")
     view = df[df["decision"].isin(pick)] if pick else df
     table = pd.DataFrame({
+        "Time (IST)": pd.to_datetime(view["created"]).dt.tz_convert("Asia/Kolkata").dt.strftime("%d %b, %I:%M %p"),
         "Status": view["decision"].map(names),
         "Decided by": view["reviewer"].fillna(view["decision"].map({"review": "Waiting"})).fillna("Agent"), "From": view["vendor"].fillna(view["sender"].str.split("<").str[0].str.strip()),
         "Subject": view["subject"], "Invoice": view["invoice_number"].fillna(""), "PO": view["po_number"].fillna(""),
-        "Before tax": view["net"], "Why": view["reason"], "Seconds": view["seconds"],
-        "Time (UTC)": pd.to_datetime(view["created"]).dt.strftime("%d %b %H:%M")})
-    event = st.dataframe(table, hide_index=True, on_select="rerun", selection_mode="single-row", key="table" + "".join(pick or []),
-                         column_config={"Before tax": st.column_config.NumberColumn(format="dollar"),
+        "Before tax": [rules.money(x) if pd.notna(x) else "" for x in view["net"]],
+        "Why": view["reason"], "Seconds": view["seconds"]})
+    colors = {"Approved": "#DDF3E4", "Needs review": "#FFEBD2", "Rejected": "#FBDDDD", "Not an invoice": "#ECEFED"}
+    colored = table.style.map(lambda status: f"background-color: {colors[status]}; color: #1C2622", subset=["Status"])
+    event = st.dataframe(colored, hide_index=True, on_select="rerun", selection_mode="single-row", key="table" + "".join(pick or []),
+                         column_config={"Before tax": st.column_config.TextColumn(alignment="right"),
                                         "Seconds": st.column_config.NumberColumn(format="%.0f"),
                                         "Why": st.column_config.TextColumn(width="large")})
     rows = event.selection.rows
@@ -360,9 +363,11 @@ def data_page():
         st.rerun()
 
 
+runs = db.runs()
+waiting = int((runs["decision"] == "review").sum())
 pages = st.navigation([
     st.Page(inbox_page, title="Inbox", icon=":material/inbox:", default=True),
-    st.Page(review_page, title="Needs review", icon=":material/person_search:"),
+    st.Page(review_page, title=f"Needs review ({waiting})" if waiting else "Needs review", icon=":material/person_search:"),
     st.Page(dashboard_page, title="All runs", icon=":material/dashboard:"),
     st.Page(data_page, title="Rules and data", icon=":material/tune:"),
     st.Page(auth.page, title=auth.user() or "Sign in", icon=":material/account_circle:", url_path="account"),

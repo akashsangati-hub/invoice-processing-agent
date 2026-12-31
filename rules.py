@@ -77,7 +77,7 @@ def check_details(case):
 
 # ---------------- 2. Do we know this vendor? ----------------
 def clean_name(name):
-    """'Tessel Print Co.' -> 'tessel print', so small differences in a name don't matter."""
+    """'Furniture Pro Ltd.' -> 'furniture pro', so small differences in a name don't matter."""
     words = re.sub(r"[^a-z0-9 ]", " ", str(name).lower()).split()
     return " ".join(w for w in words if w not in {"ltd", "limited", "inc", "llc", "co", "company", "corp"})
 
@@ -225,6 +225,8 @@ def next_step(case, checks, decision):
     bad = {c.name: c for c in checks if c.status != "pass"}
     if decision == "approve":
         return "Schedule for payment."
+    if decision == "reject" and "Vendor" in bad:
+        return "Do not pay. Ask procurement why this vendor is suspended."
     if decision == "reject":
         return "Do not pay. Let the vendor know why."
     if "Required details" in bad:
@@ -253,4 +255,4 @@ def draft_reply(case, checks):
         ask = f"We can't process it yet. {bad['Amounts']} Please check it and send a corrected copy."
     else:
         return ""
-    return f"Hello,\n\nThank you for sending {ref}. {ask}\n\nKind regards,\nAccounts Payable, Halden Foods"
+    return f"Hello,\n\nThank you for sending {ref}. {ask}\n\nKind regards,\nAccounts Payable, CRC Services"

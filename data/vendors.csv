@@ -1,8 +1,8 @@
 vendor_id,vendor_name,email,status
-V001,Brightline Office Supplies,billing@brightline.example,approved
-V002,Corvus Logistics,accounts@corvus.example,approved
-V003,Meridian Facilities Group,ar@meridianfm.example,approved
-V004,Tessel Print Co,hello@tesselprint.example,approved
-V005,Oakridge Catering,office@oakridge.example,approved
-V006,Pinnacle IT Services,finance@pinnacleit.example,approved
-V007,Larkspur Media,billing@larkspur.example,suspended
+V001,Furniture Pro,billing@furniturepro.example,approved
+V002,Blue Darty,accounts@bluedarty.example,approved
+V003,Shakti Facilities Group,ar@shaktifacilities.example,approved
+V004,Karuturi Stationary,hello@karuturi.example,approved
+V005,Aditya Caterers,office@adityacaterers.example,approved
+V006,TCX IT Services,finance@tcxit.example,approved
+V007,DoPY Media,billing@dopymedia.example,suspended

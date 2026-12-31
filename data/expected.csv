@@ -1,10 +1,11 @@
 file,subject,category,invoice_number,invoice_date,po_number,net,total,decision,why
-01_clean.eml,Invoice BL-8841 for PO-5001,invoice,BL-8841,2026-12-15,PO-5001,4800.00,5280.00,approve,Exact match with the PO
-02_bundled_tax.eml,December freight,invoice,CL/26/0977,2026-12-18,PO-5002,3036.00,3339.60,approve,"1.2% over the PO, inside the 2% tolerance"
-03_split_po_overrun.eml,Invoice MFG-2275,invoice,MFG-2275,2026-12-20,PO-5003,2000.00,2200.00,review,"Brings the PO to $10,500 of $10,000 (5% over)"
+01_clean.eml,Invoice FP-8841 for PO-5001,invoice,FP-8841,2026-12-15,PO-5001,4800.00,5280.00,approve,Exact match with the PO
+02_bundled_tax.eml,December freight,invoice,BD/26/0977,2026-12-18,PO-5002,3036.00,3339.60,approve,"1.2% over the PO, inside the 2% tolerance"
+03_split_po_overrun.eml,Invoice SFG-2275,invoice,SFG-2275,2026-12-20,PO-5003,2000.00,2200.00,review,"Brings the PO to $10,500 of $10,000 (5% over)"
 04_disguised_duplicate.eml,Outstanding bill - please pay,invoice,1042,2026-12-01,PO-5004,1250.00,1375.00,reject,"Same vendor, amount and date as paid invoice INV-1042"
-05_scan_no_po.eml,Catering bill,invoice,OC-317,2026-12-19,,1860.00,2046.00,review,No PO printed. PO-5005 is the likely match; a person confirms
+05_scan_no_po.eml,Catering bill,invoice,AC-317,2026-12-19,,1860.00,2046.00,review,No PO printed. PO-5005 is the likely match; a person confirms
 06_missing_number.eml,December support,invoice,,2026-12-22,PO-5007,6200.00,6820.00,review,No invoice number. Ask the vendor for a corrected copy
 07_statement.eml,Invoice statement December,statement,,,,,,skip,Mentions invoices but isn't a new bill
-08_payment_query.eml,Invoice CL/26/0912 - when will this be paid?,payment_query,,,,,,skip,"A question for the AP team, with no bill attached"
+08_payment_query.eml,Invoice BD/26/0912 - when will this be paid?,payment_query,,,,,,skip,"A question for the AP team, with no bill attached"
 09_newsletter.eml,5 trends in food packaging for 2027,other,,,,,,skip,Marketing email
+10_suspended_vendor.eml,Invoice DM-556 for PO-5008,invoice,DM-556,2026-12-21,PO-5008,3500.00,3850.00,reject,"Everything matches, but the vendor is suspended"
