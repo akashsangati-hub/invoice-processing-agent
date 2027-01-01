@@ -14,7 +14,10 @@ from pydantic import BaseModel, Field
 from inbox import Email
 
 # Tried in order. If one is overloaded or rate limited, the next one takes over.
-MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"]
+# The lightest is first because it answers fastest, and the rules catch figures that don't add up.
+MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"]
+REST = 300                                       # seconds to leave a model alone after it fails
+_resting = {}                                    # model name -> when to try it again
 
 
 class Triage(BaseModel):
@@ -35,7 +38,7 @@ class Invoice(BaseModel):
     invoice_number: Optional[str] = Field(None, description="Exactly as printed")
     invoice_date: Optional[str] = Field(None, description="YYYY-MM-DD")
     po_number: Optional[str] = Field(None, description="Only if a PO number is printed")
-    currency: Optional[str] = Field(None, description="3-letter code, e.g. USD")
+    currency: Optional[str] = Field(None, description="3-letter code, e.g. INR for Rs. or ₹")
     line_items: list[LineItem]
     subtotal: Optional[float] = Field(None, description="Pre-tax amount, only if printed")
     tax: Optional[float] = Field(None, description="Tax amount, only if printed")
@@ -79,7 +82,7 @@ def _ask(rules, contents, schema):
     global _client
     _client = _client or genai.Client(           # reads GEMINI_API_KEY
         http_options=types.HttpOptions(
-            timeout=30_000,                      # milliseconds. Don't wait forever on a slow model
+            timeout=20_000,                      # milliseconds. Don't wait forever on a slow model
             retry_options=types.HttpRetryOptions(attempts=1)))   # we do our own retries below
     config = types.GenerateContentConfig(
         system_instruction=rules,
@@ -89,7 +92,9 @@ def _ask(rules, contents, schema):
     last_error = None
     for wait in (0, 10, 30):                     # three rounds, pausing longer each time
         time.sleep(wait)
-        for model in MODELS:
+        now = time.time()
+        ready = [m for m in MODELS if _resting.get(m, 0) < now] or MODELS
+        for model in ready:
             try:
                 reply = _client.models.generate_content(model=model, contents=contents, config=config)
                 return schema.model_validate_json(reply.text or "")
@@ -98,9 +103,11 @@ def _ask(rules, contents, schema):
                 if e.code != 429 and e.code < 500:
                     raise
                 last_error = e
+                _resting[model] = time.time() + REST
                 print(f"      ({model} unavailable: {e.code}, trying another)")
             except httpx.TransportError as e:    # too slow, or the connection dropped
                 last_error = e
+                _resting[model] = time.time() + REST
                 print(f"      ({model} gave no answer in time, trying another)")
     raise last_error
 

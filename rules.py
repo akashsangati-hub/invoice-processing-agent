@@ -13,8 +13,8 @@ import pandas as pd
 
 # ---- Assumptions you can change ----
 TOLERANCE_PCT = 0.02      # an invoice may take a PO up to 2% over...
-TOLERANCE_MAX = 500.00    # ...but never by more than $500, so 2% of a huge PO isn't waved through
-CURRENCY = "USD"          # all POs are in this currency
+TOLERANCE_MAX = 5000.00   # ...but never by more than ₹5,000, so 2% of a huge PO isn't waved through
+CURRENCY = "INR"          # all POs are in this currency
 ROUNDING = 0.05           # ignore differences of a few cents
 
 
@@ -38,7 +38,11 @@ class Case:
 
 
 def money(x):
-    return f"${x:,.2f}"
+    """Rupees with Indian commas: 100000 -> ₹1,00,000.00"""
+    whole, paise = f"{abs(x):.2f}".split(".")
+    start, last3 = whole[:-3], whole[-3:]
+    start = re.sub(r"(?<=\d)(?=(\d\d)+$)", ",", start)      # commas every two digits before the last three
+    return f"{'-' if x < 0 else ''}₹{start + ',' if start else ''}{last3}.{paise}"
 
 
 # ---------------- 1. Is the invoice complete, and does it add up? ----------------

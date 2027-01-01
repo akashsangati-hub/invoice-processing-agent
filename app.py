@@ -76,7 +76,7 @@ def show_run(run_id):
             st.markdown("**Draft reply to the vendor** (not sent)")
             st.text_area("Draft reply", run["reply"], height=210, label_visibility="collapsed", key=f"reply{run_id}")
     with right:
-        st.caption(safe(f"From {run['sender']} | {run['subject']}"))
+        st.caption(safe(f"From {run['sender'].split('<')[0].strip()} | {run['subject']}"))
         if run["pdf"]:
             try:
                 page = pymupdf.open(stream=run["pdf"], filetype="pdf")[0]
@@ -350,10 +350,13 @@ def data_page():
     billed = ledger[ledger["status"] != "in review"].groupby("po_number")["net_amount"].sum()
     pos["billed"] = pos["po_number"].map(billed).fillna(0)
     pos["left"] = pos["net_amount"] - pos["billed"]
-    dollars = {c: st.column_config.NumberColumn(format="dollar") for c in ("net_amount", "billed", "left")}
-    st.dataframe(pos, hide_index=True, column_config=dollars)
+    amounts = ["net_amount", "billed", "left"]
+    right = {c: st.column_config.TextColumn(alignment="right") for c in amounts}
+    pos[amounts] = pos[amounts].apply(lambda column: column.map(rules.money))
+    st.dataframe(pos, hide_index=True, column_config=right)
     st.subheader("Past invoices")
-    st.dataframe(ledger, hide_index=True, column_config=dollars)
+    ledger["net_amount"] = ledger["net_amount"].map(rules.money)
+    st.dataframe(ledger, hide_index=True, column_config=right)
     st.subheader("Vendors")
     st.dataframe(db.load_vendors(), hide_index=True)
     if auth.allowed("reset the demo data") and st.button("Reset demo data", disabled=worker.busy(),
